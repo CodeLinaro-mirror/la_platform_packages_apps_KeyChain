@@ -359,7 +359,7 @@ public class KeyChainService extends IntentService {
                 if (t instanceof android.security.KeyStoreException) {
                     if (((android.security.KeyStoreException) t).getErrorCode()
                             == ErrorCode.CANNOT_ATTEST_IDS) {
-                        return KeyChain.KEY_ATTESTATION_CANNOT_ATTEST_IDS;
+                        return KeyChain.KEY_GEN_CANNOT_ATTEST_IDS;
                     }
                 }
                 Log.e(TAG, "KeyStore error.", e);
