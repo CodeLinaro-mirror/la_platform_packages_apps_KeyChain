@@ -31,7 +31,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ParceledListSlice;
 import android.content.pm.StringParceledListSlice;
+import android.security.GrantedKeyInfo;
 import android.hardware.security.keymint.ErrorCode;
 import android.net.Uri;
 import android.os.Binder;
@@ -112,7 +114,7 @@ public class KeyChainService extends IntentService {
             "Not system or credential management app package";
 
     /** created in onCreate(), closed in onDestroy() */
-    private GrantsDatabase mGrantsDb;
+    @VisibleForTesting GrantsDatabase mGrantsDb;
     private Injector mInjector;
     private KeyStore mKeyStore;
     private KeyChainStateStorage mStateStorage;
@@ -769,6 +771,22 @@ public class KeyChainService extends IntentService {
                 Log.w(TAG, "Error while checking if key exists.", e);
             }
             throw new IllegalArgumentException("Alias not found: " + alias);
+        }
+
+        @Override public ParceledListSlice<GrantedKeyInfo> getGrantedKeyPairs(int uid) {
+            Preconditions.checkCallAuthorization(isSystemUid(getCaller()), MSG_NOT_SYSTEM);
+            List<String> aliases = mGrantsDb.getGrantedKeyPairAliases(uid);
+            List<GrantedKeyInfo> entries = new ArrayList<>();
+            for (String alias : aliases) {
+                X509Certificate cert = null;
+                try {
+                    cert = (X509Certificate) mKeyStore.getCertificate(alias);
+                } catch (KeyStoreException e) {
+                    Log.e(TAG, "Failed to retrieve certificate for alias: " + alias, e);
+                }
+                entries.add(new GrantedKeyInfo(alias, cert));
+            }
+            return new ParceledListSlice<>(entries);
         }
 
         @Override

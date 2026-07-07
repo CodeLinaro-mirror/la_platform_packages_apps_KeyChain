@@ -35,9 +35,12 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.security.AppUriAuthenticationPolicy;
+import android.security.GrantedKeyInfo;
 import android.security.IKeyChainService;
 
 import com.android.org.conscrypt.TrustedCertificateStore;
+
+import java.util.stream.Collectors;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -54,6 +57,7 @@ import org.robolectric.shadows.ShadowPackageManager;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.KeyStore;
+import java.security.PrivateKey;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -69,6 +73,7 @@ public final class KeyChainServiceRoboTest {
     private static final String DEFAULT_KEYSTORE_TYPE = "BKS";
 
     private IKeyChainService.Stub mKeyChain;
+    private KeyChainService mService;
 
     @Mock
     private KeyChainService.Injector mockInjector;
@@ -131,6 +136,7 @@ public final class KeyChainServiceRoboTest {
         final ServiceController<KeyChainService> serviceController =
                 Robolectric.buildService(KeyChainService.class);
         final KeyChainService service = serviceController.get();
+        mService = service;
         service.setInjector(mockInjector);
         doReturn(KeyStore.getInstance(DEFAULT_KEYSTORE_TYPE))
                 .when(mockInjector).getKeyStoreInstance();
@@ -347,5 +353,32 @@ public final class KeyChainServiceRoboTest {
     private void setUpCaller(int uid, String packageName) {
         doReturn(uid).when(mockInjector).getCallingUid();
         mShadowPackageManager.setNameForUid(uid, packageName);
+    }
+
+    @Test
+    public void testGetGrantedKeyPairs_returnsGrantedPairs() throws Exception {
+        setUpSystemCaller();
+        int targetUid = 10005;
+
+        // At first, getGrantedKeyPairs for targetUid should be empty
+        assertThat(mKeyChain.getGrantedKeyPairs(targetUid).getList()).isEmpty();
+
+        // Grant access to an alias
+        mService.mGrantsDb.setGrant(targetUid, "my_alias", true);
+        assertThat(mKeyChain.getGrantedKeyPairs(targetUid).getList().stream()
+                .map(GrantedKeyInfo::getAlias).collect(Collectors.toList()))
+                .containsExactly("my_alias");
+
+        // Grant access to another alias and verify
+        mService.mGrantsDb.setGrant(targetUid, "second_alias", true);
+        assertThat(mKeyChain.getGrantedKeyPairs(targetUid).getList().stream()
+                .map(GrantedKeyInfo::getAlias).collect(Collectors.toList()))
+                .containsExactly("my_alias", "second_alias");
+
+        // Ungrant first alias
+        mService.mGrantsDb.setGrant(targetUid, "my_alias", false);
+        assertThat(mKeyChain.getGrantedKeyPairs(targetUid).getList().stream()
+                .map(GrantedKeyInfo::getAlias).collect(Collectors.toList()))
+                .containsExactly("second_alias");
     }
 }

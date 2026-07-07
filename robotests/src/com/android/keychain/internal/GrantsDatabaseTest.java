@@ -383,4 +383,25 @@ public final class GrantsDatabaseTest {
         Assert.assertArrayEquals(
                 new int[]{DUMMY_UID, DUMMY_UID + 1}, mGrantsDB.getGrants(DUMMY_ALIAS));
     }
+
+    @Test
+    public void testGetGrantedKeyPairAliases_empty() {
+        Assert.assertTrue(mGrantsDB.getGrantedKeyPairAliases(DUMMY_UID).isEmpty());
+    }
+
+    @Test
+    public void testGetGrantedKeyPairAliases_nonEmpty() {
+        mGrantsDB.setGrant(DUMMY_UID, DUMMY_ALIAS, true);
+        mGrantsDB.setGrant(DUMMY_UID, DUMMY_ALIAS2, true);
+        mGrantsDB.setGrant(DUMMY_UID2, DUMMY_ALIAS, true);
+
+        List<String> grantedToUid = mGrantsDB.getGrantedKeyPairAliases(DUMMY_UID);
+        Assert.assertEquals(2, grantedToUid.size());
+        Assert.assertTrue(grantedToUid.contains(DUMMY_ALIAS));
+        Assert.assertTrue(grantedToUid.contains(DUMMY_ALIAS2));
+
+        List<String> grantedToUid2 = mGrantsDB.getGrantedKeyPairAliases(DUMMY_UID2);
+        Assert.assertEquals(1, grantedToUid2.size());
+        Assert.assertTrue(grantedToUid2.contains(DUMMY_ALIAS));
+    }
 }
