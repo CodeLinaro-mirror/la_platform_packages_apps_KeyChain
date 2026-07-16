@@ -214,6 +214,25 @@ public class GrantsDatabase {
         }
     }
 
+    public List<String> getGrantedKeyPairAliases(final int uid) {
+        final SQLiteDatabase db = mDatabaseHelper.getReadableDatabase();
+        try (Cursor cursor =
+                     db.query(
+                             TABLE_GRANTS,
+                             new String[] {GRANTS_ALIAS},
+                             SELECTION_GRANTS_BY_UID,
+                             new String[] {String.valueOf(uid)},
+                             null /* group by */,
+                             null /* having */,
+                             null /* order by */)) {
+            final List<String> result = new ArrayList<>();
+            while (cursor.moveToNext()) {
+                result.add(cursor.getString(0));
+            }
+            return result;
+        }
+    }
+
     public void removeAliasInformation(String alias) {
         final SQLiteDatabase db = mDatabaseHelper.getWritableDatabase();
         db.delete(TABLE_GRANTS, SELECTION_GRANTS_BY_ALIAS, new String[] {alias});
